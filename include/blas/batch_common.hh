@@ -572,7 +572,8 @@ void herk_check(
         if (uplo_ != Uplo::Lower && uplo_ != Uplo::Upper) {
             internal_info[i] = -2;
         }
-        else if (trans_ != Op::NoTrans && trans_ != Op::ConjTrans) {
+        else if (trans_ != Op::NoTrans && trans_ != Op::ConjTrans
+                 && (blas::is_complex_v<T> || trans_ != Op::Trans)) {
             internal_info[i] = -3;
         }
         else if (n_ < 0) internal_info[i] = -4;
@@ -702,7 +703,8 @@ void syrk_check(
         if (uplo_ != Uplo::Lower && uplo_ != Uplo::Upper) {
             internal_info[i] = -2;
         }
-        else if (trans_ != Op::NoTrans && trans_ != Op::Trans) {
+        else if (trans_ != Op::NoTrans && trans_ != Op::Trans
+                 && (blas::is_complex_v<T> || trans_ != Op::ConjTrans)) {
             internal_info[i] = -3;
         }
         else if (n_ < 0) internal_info[i] = -4;
@@ -826,7 +828,8 @@ void her2k_check(
         if (uplo_ != Uplo::Lower && uplo_ != Uplo::Upper) {
             internal_info[i] = -2;
         }
-        else if (trans_ != Op::NoTrans && trans_ != Op::ConjTrans) {
+        else if (trans_ != Op::NoTrans && trans_ != Op::ConjTrans
+                 && (blas::is_complex_v<T> || trans_ != Op::Trans)) {
             internal_info[i] = -3;
         }
         else if (n_ < 0) internal_info[i] = -4;
@@ -951,7 +954,8 @@ void syr2k_check(
         if (uplo_ != Uplo::Lower && uplo_ != Uplo::Upper) {
             internal_info[i] = -2;
         }
-        else if (trans_ != Op::NoTrans && trans_ != Op::Trans) {
+        else if (trans_ != Op::NoTrans && trans_ != Op::Trans
+                 && (blas::is_complex_v<T> || trans_ != Op::ConjTrans)) {
             internal_info[i] = -3;
         }
         else if (n_ < 0) internal_info[i] = -4;

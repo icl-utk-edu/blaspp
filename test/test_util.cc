@@ -912,6 +912,76 @@ void test_is_devptr()
 }
 
 //------------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// Batch rank-k checks must accept the same transpose options as scalar calls.
+template <typename T>
+void test_batch_rankk_trans()
+{
+    printf( "%s<%s>\n", __func__, get_type_name<T>().c_str() );
+    using blas::Layout, blas::Uplo, blas::Op;
+    using real_t = blas::real_type<T>;
+    int verbose = 0;  // used in assert_throw
+
+    T A[] = { 2, 3 }, B[] = { 4, 5 }, C[] = { -1, -1 };
+    std::vector<T*> a{ A, A + 1 }, b{ B, B + 1 }, c{ C, C + 1 };
+    std::vector<int64_t> n{ 1 }, k{ 1 }, ld{ 1 };
+    std::vector<T> alpha{ 1 }, beta{ 0 };
+    std::vector<real_t> real_alpha{ 1 }, real_beta{ 0 };
+
+    for (auto layout : { Layout::ColMajor, Layout::RowMajor }) {
+        for (auto uplo_ : { Uplo::Lower, Uplo::Upper }) {
+            std::vector<Uplo> uplo{ uplo_ };
+            for (size_t trans_size : { 1, 2 }) {
+                std::vector<Op> trans( trans_size );
+                std::vector<int64_t> info;
+                auto check = [&]( auto call, Op complex_illegal, T c0, T c1 ) {
+                    for (auto op : { Op::NoTrans, Op::Trans, Op::ConjTrans, Op(0) }) {
+                        std::fill( trans.begin(), trans.end(), op );
+                        bool invalid = op == Op(0)
+                                       || (blas::is_complex_v<T>
+                                           && op == complex_illegal);
+                        for (size_t info_size : { 0, 1, 2 }) {
+                            if (invalid && info_size == 0)
+                                continue;
+
+                            info.assign( info_size, 7 );
+                            C[0] = C[1] = -1;
+                            if (invalid) {
+                                assert_throw( call(), blas::Error );
+                                require( C[0] == T(-1) && C[1] == T(-1) );
+                            }
+                            else {
+                                call();
+                                require( C[0] == c0 && C[1] == c1 );
+                            }
+                            for (auto value : info)
+                                require( value == (invalid ? -3 : 0) );
+                        }
+                    }
+                };
+
+                check( [&] {
+                    blas::batch::syrk( layout, uplo, trans, n, k, alpha,
+                                       a, ld, beta, c, ld, 2, info );
+                }, Op::ConjTrans, 4, 9 );
+                check( [&] {
+                    blas::batch::syr2k( layout, uplo, trans, n, k, alpha,
+                                        a, ld, b, ld, beta, c, ld, 2, info );
+                }, Op::ConjTrans, 16, 30 );
+                check( [&] {
+                    blas::batch::herk( layout, uplo, trans, n, k, real_alpha,
+                                       a, ld, real_beta, c, ld, 2, info );
+                }, Op::Trans, 4, 9 );
+                check( [&] {
+                    blas::batch::her2k( layout, uplo, trans, n, k, alpha,
+                                        a, ld, b, ld, real_beta, c, ld, 2, info );
+                }, Op::Trans, 16, 30 );
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
 void test_util( Params& params, bool run )
 {
     int64_t m = params.dim.m();
@@ -935,6 +1005,11 @@ void test_util( Params& params, bool run )
         test_scalar_type();
         test_scalar_type();
         test_make_scalar();
+
+        test_batch_rankk_trans< float >();
+        test_batch_rankk_trans< double >();
+        test_batch_rankk_trans< std::complex<float> >();
+        test_batch_rankk_trans< std::complex<double> >();
 
         // GPU routines
         test_device_routines();
